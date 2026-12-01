@@ -18,7 +18,7 @@ if (servers.length === 0) {
     throw new Error("SERVERS is not set in .env");
 }
 
-const PROXY_TIMEOUT_MS = Number(process.env.PROXY_TIMEOUT_MS) || 30_000;
+const PROXY_TIMEOUT_MS = Number(process.env.PROXY_TIMEOUT_MS) || 60_000;
 const HEALTH_CHECK_INTERVAL_MS = Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 30_000;
 const HEALTH_CHECK_PATH = process.env.HEALTH_CHECK_PATH || "/";
 
