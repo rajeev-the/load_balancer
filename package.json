@@ -5,6 +5,7 @@
     "dev": "node --env-file=.env --watch index.js"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "http-proxy-middleware": "^4.2.2"
   }
 }
