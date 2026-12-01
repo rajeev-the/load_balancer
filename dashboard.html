@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Load Balancer Monitor</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --green: #22c55e;
+            --red: #ef4444;
+            --blue: #3b82f6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 24px;
+            line-height: 1.5;
+        }
+        .container { max-width: 1100px; margin: 0 auto; }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        h1 { font-size: 1.5rem; font-weight: 600; }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        .muted { color: var(--muted); font-size: 0.875rem; }
+        button {
+            background: var(--blue);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 0.875rem;
+            cursor: pointer;
+            font-weight: 500;
+        }
+        button:hover { opacity: 0.9; }
+        button.secondary { background: var(--card); border: 1px solid var(--border); }
+        button.danger { background: var(--red); padding: 5px 10px; font-size: 0.8rem; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 14px;
+            margin-bottom: 24px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+        }
+        .kpi-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+        .kpi-value { font-size: 1.6rem; font-weight: 700; }
+        .section-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; }
+        form.add-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        input[type="url"] {
+            flex: 1;
+            min-width: 240px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+        }
+        .status-msg { margin-bottom: 14px; font-size: 0.875rem; min-height: 20px; }
+        .status-msg.err { color: var(--red); }
+        .status-msg.ok { color: var(--green); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td {
+            text-align: left;
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+        th { color: var(--muted); font-weight: 500; font-size: 0.8rem; text-transform: uppercase; }
+        .badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .badge.up { background: rgba(34, 197, 94, 0.15); color: var(--green); }
+        .badge.down { background: rgba(239, 68, 68, 0.15); color: var(--red); }
+        .table-wrap { overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Load Balancer Monitor</h1>
+                <span class="muted" id="uptime">Uptime: --</span>
+            </div>
+            <div class="controls">
+                <button class="secondary" id="togglePollBtn">Pause Auto-Refresh</button>
+                <button id="refreshBtn">Refresh Now</button>
+            </div>
+        </header>
+
+        <div class="grid">
+            <div class="card">
+                <div class="kpi-label">Total Requests</div>
+                <div class="kpi-value" id="totalRequests">0</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Active Connections</div>
+                <div class="kpi-value" id="activeConnections">0</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Avg Latency</div>
+                <div class="kpi-value" id="avgLatency">0 ms</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Error Rate</div>
+                <div class="kpi-value" id="errorRate">0%</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Healthy Backends</div>
+                <div class="kpi-value" id="healthyBackends">0 / 0</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="section-title">Dynamic Server Registration</div>
+            <form class="add-form" id="addServerForm">
+                <input type="url" id="serverUrlInput" placeholder="https://example-backend.onrender.com" required />
+                <button type="submit">Add Server</button>
+            </form>
+            <div class="status-msg" id="statusMsg"></div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Backend URL</th>
+                            <th>Health</th>
+                            <th>Requests</th>
+                            <th>Active</th>
+                            <th>Avg Latency</th>
+                            <th>Errors</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="backendsBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let polling = true;
+        let timerId = null;
+
+        function setStatus(msg, isError = false) {
+            const el = document.getElementById("statusMsg");
+            el.textContent = msg;
+            el.className = "status-msg " + (msg ? (isError ? "err" : "ok") : "");
+        }
+
+        function formatUptime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            return `${h}h ${m}m ${s}s`;
+        }
+
+        async function loadMetrics() {
+            try {
+                const res = await fetch("/admin/api/metrics");
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                document.getElementById("uptime").textContent = `Uptime: ${formatUptime(data.uptimeSeconds)}`;
+                document.getElementById("totalRequests").textContent = data.totalRequests;
+                document.getElementById("activeConnections").textContent = data.activeConnections;
+                document.getElementById("avgLatency").textContent = `${data.avgLatencyMs} ms`;
+                document.getElementById("errorRate").textContent = `${data.errorRate}%`;
+                document.getElementById("healthyBackends").textContent = `${data.healthyCount} / ${data.totalBackends}`;
+
+                const tbody = document.getElementById("backendsBody");
+                tbody.innerHTML = "";
+
+                for (const b of data.backends) {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td>${b.url}</td>
+                        <td><span class="badge ${b.healthy ? "up" : "down"}">${b.healthy ? "Healthy" : "Unhealthy"}</span></td>
+                        <td>${b.requests}</td>
+                        <td>${b.activeConnections}</td>
+                        <td>${b.avgLatencyMs} ms</td>
+                        <td>${b.errors} (${b.errorRate}%)</td>
+                        <td><button class="danger" data-url="${b.url}">Remove</button></td>
+                    `;
+                    tr.querySelector("button").addEventListener("click", () => removeServer(b.url));
+                    tbody.appendChild(tr);
+                }
+            } catch (err) {
+                setStatus("Failed to fetch metrics: " + err.message, true);
+            }
+        }
+
+        async function removeServer(url) {
+            setStatus("");
+            try {
+                const res = await fetch("/admin/api/servers", {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url })
+                });
+                const body = await res.json();
+                if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+                setStatus(`Removed ${url}`);
+                await loadMetrics();
+            } catch (err) {
+                setStatus(err.message, true);
+            }
+        }
+
+        document.getElementById("addServerForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            setStatus("");
+            const input = document.getElementById("serverUrlInput");
+            const url = input.value.trim();
+            if (!url) return;
+
+            try {
+                const res = await fetch("/admin/api/servers", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ url })
+                });
+                const body = await res.json();
+                if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+                input.value = "";
+                setStatus(`Added ${body.server}`);
+                await loadMetrics();
+            } catch (err) {
+                setStatus(err.message, true);
+            }
+        });
+
+        document.getElementById("refreshBtn").addEventListener("click", loadMetrics);
+        document.getElementById("togglePollBtn").addEventListener("click", (e) => {
+            polling = !polling;
+            e.target.textContent = polling ? "Pause Auto-Refresh" : "Resume Auto-Refresh";
+        });
+
+        loadMetrics();
+        timerId = setInterval(() => {
+            if (polling) loadMetrics();
+        }, 2000);
+    </script>
+</body>
+</html>
